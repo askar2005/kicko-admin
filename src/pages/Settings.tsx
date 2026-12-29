@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useStore } from "@/store/useStore";
 import { Mail, Phone, FileText, Shield, Settings as SettingsIcon, Trash2, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
 
 export function Settings() {
-    const { user } = useStore();
+    const navigate = useNavigate();
+    const { user, logout } = useStore();
     const [turfs, setTurfs] = useState<any[]>([]);
     const [loadingTurfs, setLoadingTurfs] = useState(false);
     const [deletingTurfId, setDeletingTurfId] = useState<string | null>(null);
@@ -53,6 +55,12 @@ export function Settings() {
                 method: "DELETE",
                 headers,
             });
+
+            if (res.status === 401 || res.status === 403) {
+                logout();
+                navigate("/login", { replace: true });
+                return;
+            }
 
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));

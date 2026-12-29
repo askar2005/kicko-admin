@@ -1,5 +1,6 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useStore } from "@/store/useStore";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ const getTurfImage = (turf: any) => {
             if (Array.isArray(parsed) && parsed.length > 0) {
                 const img = parsed[0];
                 if (img.startsWith('/uploads')) {
-                    return `http://https://aqua-mandrill-716221.hostingersite.com${img}`;
+                    return `http://localhost:5000${img}`;
                 }
                 return img;
             }
@@ -31,6 +32,7 @@ const getTurfImage = (turf: any) => {
 
 export function Turfs() {
     const navigate = useNavigate();
+    const { logout, showToast } = useStore();
     const [turfs, setTurfs] = useState<any[]>([]);
     const [activeTab, setActiveTab] = useState("Pending");
 
@@ -67,11 +69,21 @@ export function Turfs() {
             if (token) {
                 headers["Authorization"] = `Bearer ${token}`;
             }
-            await fetch(`http://localhost:5000/api/turfs/${id}/status`, {
+            const res = await fetch(`http://localhost:5000/api/turfs/${id}/status`, {
                 method: "PUT",
                 headers,
                 body: JSON.stringify({ status: "APPROVED" })
             });
+            if (res.status === 401 || res.status === 403) {
+                logout();
+                navigate("/login", { replace: true });
+                return;
+            }
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                showToast(data.error || "Approval failed");
+                return;
+            }
             fetchTurfs();
         } catch (e) {
             console.error("Approval failed", e);
@@ -97,11 +109,21 @@ export function Turfs() {
                 if (token) {
                     headers["Authorization"] = `Bearer ${token}`;
                 }
-                await fetch(`http://localhost:5000/api/turfs/${selectedTurfId}/status`, {
+                const res = await fetch(`http://localhost:5000/api/turfs/${selectedTurfId}/status`, {
                     method: "PUT",
                     headers,
                     body: JSON.stringify({ status: "REJECTED" })
                 });
+                if (res.status === 401 || res.status === 403) {
+                    logout();
+                    navigate("/login", { replace: true });
+                    return;
+                }
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    setRejectError(data.error || "Rejection failed.");
+                    return;
+                }
                 setRejectModalOpen(false);
                 fetchTurfs();
             } catch (e) {
@@ -126,6 +148,12 @@ export function Turfs() {
                 method: "DELETE",
                 headers
             });
+
+            if (res.status === 401 || res.status === 403) {
+                logout();
+                navigate("/login", { replace: true });
+                return;
+            }
 
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));

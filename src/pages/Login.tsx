@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useStore } from "@/store/useStore";
@@ -23,6 +23,7 @@ export function Login() {
     const [forgotStep, setForgotStep] = useState<'none' | 'email' | 'reset'>('none');
     const [forgotOtp, setForgotOtp] = useState(["", "", "", ""]);
     const [newPassword, setNewPassword] = useState("");
+    const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -81,6 +82,7 @@ export function Login() {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to send OTP");
+            setDevOtpHint(data.devOtp ? String(data.devOtp) : null);
             setForgotStep("reset");
         } catch (err: any) {
             setError(err.message);
@@ -168,6 +170,11 @@ export function Login() {
                                 <p className="text-sm font-medium text-center text-muted-foreground mb-4">
                                     We've sent a code to <span className="font-bold text-foreground">{email}</span>.
                                 </p>
+                                {devOtpHint && (
+                                    <p className="text-xs text-primary bg-primary/10 border border-primary/20 rounded-md px-3 py-2 text-center font-medium">
+                                        Dev Mode OTP: <span className="font-bold tracking-widest">{devOtpHint}</span>
+                                    </p>
+                                )}
                                 <div className="flex justify-center gap-3">
                                     {forgotOtp.map((digit, idx) => (
                                         <Input

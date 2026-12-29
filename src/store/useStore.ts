@@ -1,4 +1,4 @@
-﻿import { create } from 'zustand';
+import { create } from 'zustand';
 import type {
     User, Turf, Settlement, DeviceSession, AuditLog
 } from '@/mock/data';
@@ -6,13 +6,39 @@ import {
     mockUsers, mockTurfs, mockSettlements, mockSessions, mockAuditLogs
 } from '@/mock/data';
 
+const isJwtExpired = (token: string): boolean => {
+    try {
+        const parts = token.split('.');
+        if (parts.length !== 3) return true;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64));
+        if (typeof payload.exp === 'number' && Date.now() >= payload.exp * 1000) {
+            return true;
+        }
+        if (payload.role && String(payload.role).toLowerCase() !== 'admin') {
+            return true;
+        }
+        return false;
+    } catch {
+        return true;
+    }
+};
+
+const clearAdminStorage = () => {
+    localStorage.removeItem("admin_token");
+    localStorage.removeItem("admin_session_expiry");
+    localStorage.removeItem("admin_email");
+    localStorage.removeItem("admin_profile");
+};
+
 const checkSession = () => {
     const token = localStorage.getItem("admin_token");
     const expiry = localStorage.getItem("admin_session_expiry");
-    if (token && expiry && Date.now() < parseInt(expiry)) {
-        return true;
+    if (!token || !expiry || Date.now() >= parseInt(expiry) || isJwtExpired(token)) {
+        clearAdminStorage();
+        return false;
     }
-    return false;
+    return true;
 };
 
 interface AppState {
