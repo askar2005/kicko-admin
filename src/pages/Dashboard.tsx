@@ -6,6 +6,7 @@ import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
 import { Users, MapIcon, RefreshCw, BarChart3 } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { motion } from "framer-motion";
+import { AccessRequestsSection } from "@/components/AccessRequestsSection";
 
 export function Dashboard() {
     const { users, turfs, settlements } = useStore();
@@ -164,6 +165,8 @@ export function Dashboard() {
                     </Card>
                 </motion.div>
             </div>
+
+            <AccessRequestsSection />
         </div>
     );
 }
