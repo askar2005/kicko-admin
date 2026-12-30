@@ -11,6 +11,11 @@ import { AccessRequestsSection } from "@/components/AccessRequestsSection";
 export function Dashboard() {
     const { users, turfs, settlements } = useStore();
     const [dateRange, setDateRange] = useState("30");
+    const [chartsMounted, setChartsMounted] = useState(false);
+
+    useEffect(() => {
+        setChartsMounted(true);
+    }, []);
     const [analytics, setAnalytics] = useState<{
         revenueData: Array<{ name: string; revenue: number }>;
         bookingData: Array<{ name: string; bookings: number }>;
@@ -128,8 +133,9 @@ export function Dashboard() {
                             <CardDescription>Monthly platform revenue</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="h-[300px] w-full">
-                                <ResponsiveContainer width="100%" height="100%">
+                            <div className="h-[300px] min-h-[300px] w-full min-w-0">
+                                {chartsMounted && (
+                                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={300}>
                                     <LineChart data={revenueData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e4e4e7" />
                                         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#71717a", fontSize: 12 }} dy={10} />
@@ -138,6 +144,7 @@ export function Dashboard() {
                                         <Line type="monotone" dataKey="revenue" stroke="#0ea5e9" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
                                     </LineChart>
                                 </ResponsiveContainer>
+                                )}
                             </div>
                         </CardContent>
                     </Card>
@@ -150,8 +157,9 @@ export function Dashboard() {
                             <CardDescription>Number of turfs booked</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="h-[300px] w-full">
-                                <ResponsiveContainer width="100%" height="100%">
+                            <div className="h-[300px] min-h-[300px] w-full min-w-0">
+                                {chartsMounted && (
+                                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={300}>
                                     <AreaChart data={bookingData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e4e4e7" />
                                         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#71717a", fontSize: 12 }} dy={10} />
@@ -160,6 +168,7 @@ export function Dashboard() {
                                         <Area type="monotone" dataKey="bookings" stroke="#22c55e" fill="#22c55e" fillOpacity={0.2} strokeWidth={3} />
                                     </AreaChart>
                                 </ResponsiveContainer>
+                                )}
                             </div>
                         </CardContent>
                     </Card>
