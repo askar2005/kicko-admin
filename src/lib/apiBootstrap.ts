@@ -7,6 +7,8 @@ const API_BASE_URL = (configuredApiUrl || (isDev || isLocalPage ? LOCAL_API_BASE
   .replace(/\/api\/?$/i, '')
   .replace(/\/$/, '');
 const LOCAL_API_URLS = ['http://localhost:5000', 'http://127.0.0.1:5000'];
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const MAX_GET_RETRIES = 2;
 
 const isLocalApiRequest = (url: string) => LOCAL_API_URLS.some((localUrl) => url.startsWith(localUrl));
 
@@ -34,7 +36,29 @@ const getApiConfigurationError = (originalUrl: string, rewrittenUrl: string) => 
   return null;
 };
 
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
 const originalFetch = window.fetch.bind(window);
+const inFlightGets = new Map<string, Promise<Response>>();
+
+const isSafeIdempotentGet = (url: string, init?: RequestInit) => {
+  const method = String(init?.method || 'GET').toUpperCase();
+  if (method !== 'GET') return false;
+  if (init?.signal) return false;
+  if (url.includes('/api/auth/')) return false;
+  return true;
+};
+
+const getAuthMarker = (init?: RequestInit) => {
+  if (init?.headers instanceof Headers) {
+    return init.headers.get('Authorization') ? 'auth' : 'anon';
+  }
+  if (Array.isArray(init?.headers)) {
+    return init.headers.some(([k, v]) => k.toLowerCase() === 'authorization' && Boolean(v)) ? 'auth' : 'anon';
+  }
+  const h = init?.headers as Record<string, string> | undefined;
+  return h?.Authorization || h?.authorization ? 'auth' : 'anon';
+};
 
 window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const originalUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -45,24 +69,68 @@ window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     throw new Error(configurationError);
   }
 
-  try {
+  const executeOnce = async () => {
     if (typeof input === 'string' || input instanceof URL) {
-      return await originalFetch(rewrittenUrl, init);
+      return originalFetch(rewrittenUrl, init);
     }
-
     if (rewrittenUrl !== input.url) {
-      return await originalFetch(new Request(rewrittenUrl, input), init);
+      return originalFetch(new Request(rewrittenUrl, input), init);
     }
+    return originalFetch(input, init);
+  };
 
-    return await originalFetch(input, init);
-  } catch (error) {
-    if (error instanceof TypeError) {
-      console.error(`[API Connection Error] Failed to reach ${rewrittenUrl}:`, error);
+  if (!isSafeIdempotentGet(rewrittenUrl, init)) {
+    try {
+      return await executeOnce();
+    } catch (error) {
+      if (error instanceof TypeError) {
+        console.error(`[API Connection Error] Failed to reach ${rewrittenUrl}:`, error);
+        throw new Error('Unable to connect to the server. Please try again.');
+      }
+      throw error;
+    }
+  }
+
+  const dedupeKey = `${rewrittenUrl}::${getAuthMarker(init)}`;
+  const existing = inFlightGets.get(dedupeKey);
+  if (existing) {
+    const res = await existing;
+    return res.clone();
+  }
+
+  const promise = (async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= MAX_GET_RETRIES; attempt++) {
+      try {
+        const res = await executeOnce();
+        if (RETRYABLE_STATUSES.has(res.status) && attempt < MAX_GET_RETRIES) {
+          const delay = 800 * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
+          await wait(delay);
+          continue;
+        }
+        return res;
+      } catch (error) {
+        lastError = error;
+        if (error instanceof TypeError && attempt < MAX_GET_RETRIES) {
+          const delay = 800 * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
+          await wait(delay);
+          continue;
+        }
+        break;
+      }
+    }
+    if (lastError instanceof TypeError) {
+      console.error(`[API Connection Error] Failed to reach ${rewrittenUrl}:`, lastError);
       throw new Error('Unable to connect to the server. Please try again.');
     }
+    throw lastError;
+  })().finally(() => {
+    inFlightGets.delete(dedupeKey);
+  });
 
-    throw error;
-  }
+  inFlightGets.set(dedupeKey, promise);
+  const res = await promise;
+  return res.clone();
 }) as typeof window.fetch;
 
 export {};
